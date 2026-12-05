@@ -1,0 +1,198 @@
+name: Scheduled Upstream Sync & Release
+
+on:
+  schedule:
+    # Run on the 1st day of every month at 03:17 UTC
+    - cron: "17 3 1 * *"
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: "Publish a new release even if upstream rime-frost SHA is unchanged"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scheduled-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-and-release:
+    name: Sync rime-frost & Publish .lokeypack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check upstream rime-frost HEAD
+        id: check
+        env:
+          FORCE_RELEASE: ${{ github.event.inputs.force_release }}
+        run: |
+          PINNED_SHA="$(sed -n 's/^RIME_FROST_COMMIT="\${RIME_FROST_COMMIT:-\([0-9a-f]\{40\}\)}"/\1/p' scripts/fetch_rime_frost.sh)"
+          UPSTREAM_SHA="$(git ls-remote https://github.com/gaboolic/rime-frost.git HEAD | awk '{print $1}')"
+          if [[ -z "$UPSTREAM_SHA" || ! "$UPSTREAM_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Failed to resolve upstream HEAD SHA" >&2
+            exit 1
+          fi
+          echo "pinned_sha=$PINNED_SHA" >> "$GITHUB_OUTPUT"
+          echo "upstream_sha=$UPSTREAM_SHA" >> "$GITHUB_OUTPUT"
+          if [[ "$PINNED_SHA" == "$UPSTREAM_SHA" && "${FORCE_RELEASE:-false}" != "true" ]]; then
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            echo "Upstream rime-frost is unchanged at $UPSTREAM_SHA; skipping release."
+          else
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update pinned commit & compile rime-frost.lokeypack
+        if: steps.check.outputs.should_release == 'true'
+        id: build
+        env:
+          PYTHONHASHSEED: "0"
+          UPSTREAM_SHA: ${{ steps.check.outputs.upstream_sha }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          sha = os.environ["UPSTREAM_SHA"]
+          p = Path("scripts/fetch_rime_frost.sh")
+          txt = p.read_text(encoding="utf-8")
+          updated, n = re.subn(
+              r'RIME_FROST_COMMIT="\$\{RIME_FROST_COMMIT:-[0-9a-f]{40}\}"',
+              'RIME_FROST_COMMIT="${RIME_FROST_COMMIT:-' + sha + '}"',
+              txt,
+              count=1,
+          )
+          assert n == 1, "Failed to update RIME_FROST_COMMIT"
+          p.write_text(updated, encoding="utf-8")
+          PY
+
+          ./scripts/fetch_rime_frost.sh
+          WANXIANG_GRAM_ALLOW_FLOATING=1 ./scripts/fetch_wanxiang_gram.sh
+          if [[ -f vendor/wanxiang/.floating_sha256 ]]; then
+            NEW_GRAM_SHA="$(cat vendor/wanxiang/.floating_sha256)"
+            python3 - "$NEW_GRAM_SHA" <<'PY'
+          import re, sys
+          from pathlib import Path
+          sha = sys.argv[1].strip()
+          p = Path("scripts/fetch_wanxiang_gram.sh")
+          txt = p.read_text(encoding="utf-8")
+          updated, n = re.subn(
+              r'WANXIANG_GRAM_SHA256="\$\{WANXIANG_GRAM_SHA256:-[0-9a-f]{64}\}"',
+              'WANXIANG_GRAM_SHA256="${WANXIANG_GRAM_SHA256:-' + sha + '}"',
+              txt,
+              count=1,
+          )
+          assert n == 1, "Failed to update WANXIANG_GRAM_SHA256"
+          p.write_text(updated, encoding="utf-8")
+          npath = Path("THIRD_PARTY_NOTICES.md")
+          ntxt = npath.read_text(encoding="utf-8")
+          ntxt2 = re.sub(
+              r'(wanxiang-lts-zh-hans\.gram`, SHA-256 `)[0-9a-f]{64}(`)',
+              r'\g<1>' + sha + r'\2',
+              ntxt,
+              count=1,
+          )
+          npath.write_text(ntxt2, encoding="utf-8")
+          PY
+          fi
+          python3 scripts/build_lokeypack.py --manifest /tmp/manifest.json
+          python3 scripts/verify_lokeypack.py --require-gram dist/rime-frost.lokeypack --sha256-file dist/rime-frost.lokeypack.sha256
+
+      - name: Compute next version tag & update README metadata
+        if: steps.check.outputs.should_release == 'true'
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          LATEST_RELEASE_TAG="$(gh release view --json tagName --jq '.tagName' 2>/dev/null || echo 'v0.9.7')"
+          LATEST_GIT_TAG="$(git tag -l 'v*' --sort=-v:refname | head -n 1)"
+          BASE_TAG="$(printf '%s\n%s\n' "$LATEST_RELEASE_TAG" "$LATEST_GIT_TAG" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+          if [[ -z "$BASE_TAG" ]]; then
+            BASE_TAG="v0.9.7"
+          fi
+          IFS='.' read -r V_MAJ V_MIN V_PAT <<< "${BASE_TAG#v}"
+          NEXT_TAG="v${V_MAJ}.${V_MIN}.$((V_PAT + 1))"
+
+          python3 scripts/update_readme_metadata.py --manifest /tmp/manifest.json --version "$NEXT_TAG"
+
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          m = json.loads(open("/tmp/manifest.json", encoding="utf-8").read())
+          print(f"sha256={m['sha256']}")
+          print(f"binary_bytes={m['binary_bytes']:,}")
+          print(f"binary_mb={m['binary_bytes'] / (1024 * 1024):.2f}")
+          print(f"cn_words={m['chinese_words']:,}")
+          print(f"jp_entries={m['jianpin_entries']:,}")
+          print(f"en_entries={m['english_entries']:,}")
+          print(f"assoc_entries={m['association_entries']:,}")
+          print(f"upstream_commit={m['upstream_commit']}")
+          print(f"upstream_short={m['upstream_commit'][:7]}")
+          print(f"upstream_date={m['upstream_date']}")
+          PY
+          echo "next_tag=$NEXT_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Commit, tag, push & publish GitHub Release
+        if: steps.check.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT_TAG: ${{ steps.meta.outputs.next_tag }}
+          UPSTREAM_SHA: ${{ steps.meta.outputs.upstream_commit }}
+          UPSTREAM_SHORT: ${{ steps.meta.outputs.upstream_short }}
+          UPSTREAM_DATE: ${{ steps.meta.outputs.upstream_date }}
+          CN_WORDS: ${{ steps.meta.outputs.cn_words }}
+          JP_ENTRIES: ${{ steps.meta.outputs.jp_entries }}
+          EN_ENTRIES: ${{ steps.meta.outputs.en_entries }}
+          ASSOC_ENTRIES: ${{ steps.meta.outputs.assoc_entries }}
+          BINARY_BYTES: ${{ steps.meta.outputs.binary_bytes }}
+          BINARY_MB: ${{ steps.meta.outputs.binary_mb }}
+          PACK_SHA256: ${{ steps.meta.outputs.sha256 }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add scripts/fetch_rime_frost.sh scripts/fetch_wanxiang_gram.sh dist/rime-frost.lokeypack.sha256 README.md THIRD_PARTY_NOTICES.md
+          if ! git diff --cached --quiet; then
+            git commit -m "Release ${NEXT_TAG}: sync upstream vocabulary (${UPSTREAM_SHORT}, ${UPSTREAM_DATE})"
+          fi
+          git tag -a "${NEXT_TAG}" -m "Release ${NEXT_TAG}"
+          git push origin HEAD:main
+          git push origin "${NEXT_TAG}"
+
+          cat <<EOF > /tmp/release_notes.md
+          ## 更新摘要 / What's Changed
+
+          - 同步上游词典基线至 \`${UPSTREAM_SHA}\`（\`${UPSTREAM_DATE}\`），自动完成确定性重编译与结构回归核验。
+          - Synchronized upstream dictionary baseline to \`${UPSTREAM_SHA}\` (\`${UPSTREAM_DATE}\`) with deterministic compilation and structural verification.
+
+          ## 产物规格与校验 / Artifact Specifications
+
+          - **兼容版本 / Compatibility**: \`Lokey 1.0+\`（\`Lokey 1.0.4+\` 自动启用离线语法增强）
+          - **词条规模 / Entries**: \`${CN_WORDS}\` 中文词条 · \`${JP_ENTRIES}\` 简拼索引 · \`${EN_ENTRIES}\` 英文与混输词条
+          - **文件大小 / Size**: \`${BINARY_BYTES}\` bytes (\`${BINARY_MB} MB\`)
+          - **SHA-256**: \`${PACK_SHA256}\`
+
+          \`\`\`bash
+          shasum -a 256 -c rime-frost.lokeypack.sha256
+          \`\`\`
+          EOF
+
+          gh release create "${NEXT_TAG}" \
+            dist/rime-frost.lokeypack \
+            dist/rime-frost.lokeypack.sha256 \
+            --title "${NEXT_TAG}" \
+            --notes-file /tmp/release_notes.md

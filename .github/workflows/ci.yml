@@ -1,0 +1,59 @@
+name: Verify Pack Reproducibility
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - "docs/**"
+      - "data/**"
+      - "dist/rime-frost.lokeypack.sha256"
+      - ".github/workflows/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Reproduce & Verify .lokeypack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch pinned upstream rime-frost
+        run: ./scripts/fetch_rime_frost.sh
+
+      - name: Fetch pinned grammar input
+        env:
+          WANXIANG_GRAM_ALLOW_FLOATING: "1"
+        run: ./scripts/fetch_wanxiang_gram.sh
+
+      - name: Compile deterministic rime-frost.lokeypack
+        env:
+          PYTHONHASHSEED: "0"
+        run: |
+          cp dist/rime-frost.lokeypack.sha256 /tmp/committed.sha256
+          python3 scripts/build_lokeypack.py --manifest /tmp/manifest.json
+          if [[ -f vendor/wanxiang/.floating_sha256 ]]; then
+            FLOATING_SHA="$(cat vendor/wanxiang/.floating_sha256)"
+            echo "::notice::Upstream floating LTS grammar updated to ${FLOATING_SHA}; verifying deterministic rebuild & structural integrity against latest LTS."
+            cp dist/rime-frost.lokeypack.sha256 /tmp/first_build.sha256
+            python3 scripts/build_lokeypack.py --manifest /tmp/manifest_recheck.json
+            diff -u /tmp/first_build.sha256 dist/rime-frost.lokeypack.sha256
+          else
+            diff -u /tmp/committed.sha256 dist/rime-frost.lokeypack.sha256
+          fi
+
+      - name: Run binary integrity & vocabulary checks
+        run: python3 scripts/verify_lokeypack.py --require-gram dist/rime-frost.lokeypack --sha256-file dist/rime-frost.lokeypack.sha256
+
+      - name: Verify client-side Pack Studio binary repacker
+        run: node scripts/test_web_repacker.mjs dist/rime-frost.lokeypack

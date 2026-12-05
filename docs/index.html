@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Lokey 外部词库合包工坊 · 可视化并入专业词库生成 .lokeypack</title>
+  <link rel="canonical" href="https://studio.lokeyink.com/" />
+  <meta name="description" content="100% 浏览器本地运行的 Lokey 外部词库可视化合包工具。免命令行将搜狗细胞词库 (.scel)、百度分类词库 (.bdict)、Rime 词典 (.dict.yaml / .userdb.txt) 或行业专业词表并入官方白霜词库包，零服务器上传。" />
+  <link rel="stylesheet" href="./style.css?v=2" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="https://lokeyink.com/" target="_blank" rel="noopener">
+        <span class="brand-mark" aria-hidden="true">L</span>
+        <span class="brand-text">
+          <strong>Lokey</strong>
+          <span class="brand-sep">·</span>
+          <span data-i18n="navSubtitle">词库合包工坊</span>
+        </span>
+      </a>
+      <div class="topbar-actions">
+        <a class="ghost-link" href="https://github.com/Kianuni/lokey-frost-pack" target="_blank" rel="noopener">GitHub</a>
+        <button id="langToggleBtn" class="icon-pill" type="button" aria-label="Switch language">EN</button>
+        <button id="themeToggleBtn" class="icon-pill" type="button" aria-label="Toggle theme" title="切换浅色/深色外观">◐</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero Banner -->
+    <section class="hero-card">
+      <div class="privacy-pill">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span data-i18n="privacyBadge">100% 浏览器本机内存合成 · 零上传服务器 · 支持断网运行</span>
+      </div>
+      <h1 class="hero-title" data-i18n="heroTitle">把专业词库一键并入外挂词库包</h1>
+      <p class="hero-desc" data-i18n="heroDesc">
+        无需安装 Python 或敲命令行。选择官方白霜底座后，拖入搜狗细胞词库（<code>.scel</code>）、百度分类词库（<code>.bdict</code>）、QQ 分类词库（<code>.qcel</code>）、Rime 词表（<code>.dict.yaml</code> / <code>.userdb.txt</code>）或纯文本行业词表，数秒内在浏览器本地直接生成标准 <code>.lokeypack</code> 单文件。
+      </p>
+    </section>
+
+    <!-- Error / Status Toast -->
+    <div id="errorBanner" class="alert-banner" hidden role="alert">
+      <span id="errorBannerText"></span>
+      <button id="errorCloseBtn" class="alert-close" type="button" aria-label="关闭">×</button>
+    </div>
+
+    <!-- STEP 1: Base Pack -->
+    <section class="step-card" id="step1Card">
+      <div class="step-header">
+        <div class="step-title-group">
+          <span class="step-num">1</span>
+          <div>
+            <h2 class="step-title" data-i18n="step1Title">加载基础词库底座（.lokeypack）</h2>
+            <p class="step-sub" data-i18n="step1Sub">以官方 55 万词白霜词库包作为底层词频与端侧语言模型底座</p>
+          </div>
+        </div>
+        <span id="step1Badge" class="state-badge state-pending" data-i18n="badgePending">待加载</span>
+      </div>
+
+      <div class="base-actions-grid">
+        <button id="fetchRemoteBaseBtn" class="action-tile action-tile-primary" type="button">
+          <span class="tile-title" data-i18n="fetchOfficialTitle">⚡ 在线拉取最新官方白霜底座</span>
+          <span class="tile-sub" data-i18n="fetchOfficialSub">从 packs.lokeyink.com 拉取至浏览器内存并自动校验 SHA-256</span>
+        </button>
+
+        <label class="action-tile" for="basePackInput" id="baseDropZone">
+          <input id="basePackInput" type="file" accept=".lokeypack,application/octet-stream" hidden />
+          <span class="tile-title" data-i18n="pickLocalBaseTitle">📂 选择本机已有的 .lokeypack 文件</span>
+          <span class="tile-sub" data-i18n="pickLocalBaseSub">支持点击选择或直接拖拽本机 rime-frost.lokeypack 到此处（纯离线可用）</span>
+        </label>
+      </div>
+
+      <div id="baseProgressWrap" class="progress-wrap" hidden>
+        <div class="progress-meta">
+          <span id="baseProgressLabel">正在拉取底座…</span>
+          <span id="baseProgressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="baseProgressBar" class="progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div id="baseSummaryBox" class="summary-strip" hidden>
+        <div class="metric-item">
+          <span class="metric-label" data-i18n="mBaseFile">当前底座</span>
+          <strong class="metric-val" id="baseFileNameVal">—</strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label" data-i18n="mBaseWords">中文词条</span>
+          <strong class="metric-val" id="baseWordCountVal">—</strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label" data-i18n="mBaseEn">简拼 / 英文混输</span>
+          <strong class="metric-val" id="baseJpEnVal">—</strong>
+        </div>
+        <div class="metric-item">
+          <span class="metric-label" data-i18n="mBaseModel">内置模型段</span>
+          <strong class="metric-val" id="baseModelVal">—</strong>
+        </div>
+        <div class="metric-item metric-wide">
+          <span class="metric-label">SHA-256</span>
+          <code class="sha-inline" id="baseShaVal">—</code>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: Extra Dictionaries -->
+    <section class="step-card is-disabled" id="step2Card">
+      <div class="step-header">
+        <div class="step-title-group">
+          <span class="step-num">2</span>
+          <div>
+            <h2 class="step-title" data-i18n="step2Title">添加专业词库或自定义词表（可多选叠加）</h2>
+            <p class="step-sub" data-i18n="step2Sub">支持搜狗 .scel、百度 .bdict、QQ .qcel、Rime .dict.yaml（自动剥离声调与辅助码）、.userdb.txt 及纯文本词表</p>
+          </div>
+        </div>
+        <span id="step2Badge" class="state-badge state-pending" data-i18n="step2EmptyBadge">未添加词表</span>
+      </div>
+
+      <label class="dropzone" id="dictDropZone" for="dictFilesInput">
+        <input id="dictFilesInput" type="file" multiple accept=".scel,.bdict,.bcd,.qcel,.yaml,.yml,.txt,.tsv,.csv" hidden />
+        <div class="dropzone-icon" aria-hidden="true">＋</div>
+        <div class="dropzone-title" data-i18n="dropTitle">点击选择词库文件，或将多个词库拖入此处</div>
+        <div class="dropzone-formats" data-i18n="dropFormats">
+          支持格式：<code>.scel</code> 搜狗 · <code>.bdict</code> 百度 · <code>.qcel</code> QQ · <code>.dict.yaml</code> Rime · <code>.userdb.txt</code> · <code>.txt / .tsv</code>（含无拼音纯词条自动注音，兼容 UTF-8 / GB18030）
+        </div>
+      </label>
+
+      <details class="paste-drawer" id="pasteDrawer">
+        <summary data-i18n="pasteToggle">或者直接粘贴文本词条（支持「词条 Tab 拼音」或每行一个纯中文词）</summary>
+        <div class="paste-body">
+          <textarea
+            id="pasteTextarea"
+            rows="5"
+            placeholder="阿司匹林肠溶片&#10;冠状动脉造影	guan zhuang dong mai zao ying&#10;DeepSeek	deepseek"
+          ></textarea>
+          <div class="paste-footer">
+            <span class="hint-text" data-i18n="pasteHint">纯中文无拼音词条将基于底座词典自动执行多音字复合词注音（1–8 字）</span>
+            <button id="addPastedBtn" class="btn-secondary" type="button" data-i18n="addPastedBtn">解析并加入列表</button>
+          </div>
+        </div>
+      </details>
+
+      <!-- Loaded Sources List -->
+      <div id="sourcesWrap" class="sources-wrap" hidden>
+        <div class="section-bar">
+          <span class="section-bar-title" id="sourcesSummaryTitle">已载入词表</span>
+          <button id="clearSourcesBtn" class="text-btn" type="button" data-i18n="clearAllBtn">清空全部</button>
+        </div>
+        <div id="sourcesList" class="sources-list"></div>
+
+        <!-- Live Search & Preview Table -->
+        <div class="preview-panel">
+          <div class="preview-toolbar">
+            <input
+              id="previewSearchInput"
+              class="search-input"
+              type="search"
+              placeholder="搜索已解析词条或拼音（如：阿司匹林 / asipilin）…"
+              data-i18n-placeholder="searchPlaceholder"
+            />
+            <select id="previewSourceSelect" class="source-select" aria-label="按词库筛选">
+              <option value="all" data-i18n="allSourcesOpt">全部词表</option>
+            </select>
+          </div>
+          <div class="preview-count-bar" id="previewCountBar"></div>
+          <div class="preview-table-scroll">
+            <table class="preview-table">
+              <thead>
+                <tr>
+                  <th data-i18n="thWord">词条</th>
+                  <th data-i18n="thCode">规范化拼音 / 编码</th>
+                  <th data-i18n="thSource">来源词表</th>
+                  <th data-i18n="thTag">备注</th>
+                </tr>
+              </thead>
+              <tbody id="previewTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: Calibration & Build -->
+    <section class="step-card is-disabled" id="step3Card">
+      <div class="step-header">
+        <div class="step-title-group">
+          <span class="step-num">3</span>
+          <div>
+            <h2 class="step-title" data-i18n="step3Title">选择词频融合策略并生成外挂包</h2>
+            <p class="step-sub" data-i18n="step3Sub">生成前直接合入底层词典索引，导入 iPhone 后键盘零额外内存负担</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="control-block">
+          <label class="field-label" data-i18n="presetLabel">专业词频融合档位</label>
+          <div class="segmented" role="radiogroup" aria-label="词频融合档位">
+            <button type="button" class="seg-btn" data-preset="gentle" data-i18n="presetGentle">温和补充</button>
+            <button type="button" class="seg-btn is-active" data-preset="balanced" data-i18n="presetBalanced">均衡融入（推荐）</button>
+            <button type="button" class="seg-btn" data-preset="priority" data-i18n="presetPriority">专业优先</button>
+          </div>
+          <p class="preset-desc" id="presetDescText">
+            无同音冲突的专业长词直接排第 1，同时对超高频值做安全封顶，绝不抢占「是的 / 这个 / 北京」等日常高频词首屏。
+          </p>
+        </div>
+
+        <div class="control-block control-filename">
+          <label class="field-label" for="outputNameInput" data-i18n="outNameLabel">输出文件名</label>
+          <input id="outputNameInput" class="text-input" type="text" value="rime-frost-custom.lokeypack" spellcheck="false" />
+        </div>
+      </div>
+
+      <div class="build-action-row">
+        <button id="buildPackBtn" class="btn-primary" type="button" disabled data-i18n="buildBtn">
+          在浏览器本地生成 .lokeypack
+        </button>
+      </div>
+
+      <div id="buildProgressWrap" class="progress-wrap" hidden>
+        <div class="progress-meta">
+          <span id="buildProgressLabel">正在合并编译…</span>
+          <span id="buildProgressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="buildProgressBar" class="progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Build Result Card -->
+      <div id="resultCard" class="result-card" hidden>
+        <div class="result-head">
+          <div>
+            <span class="result-ok-pill" data-i18n="resultReadyBadge">✓ 已在本地生成并校验通过</span>
+            <h3 class="result-title" id="resultTitleText">rime-frost-custom.lokeypack</h3>
+          </div>
+          <span class="result-time" id="resultElapsedText"></span>
+        </div>
+
+        <div class="summary-strip result-metrics">
+          <div class="metric-item">
+            <span class="metric-label" data-i18n="mFinalWords">合并后中文总词数</span>
+            <strong class="metric-val" id="resTotalWordsVal">—</strong>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label" data-i18n="mDeltaWords">净新增 / 同音提权</span>
+            <strong class="metric-val" id="resDeltaWordsVal">—</strong>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label" data-i18n="mPackSize">最终文件体积</span>
+            <strong class="metric-val" id="resSizeVal">—</strong>
+          </div>
+          <div class="metric-item metric-wide">
+            <span class="metric-label">SHA-256</span>
+            <code class="sha-inline" id="resShaVal">—</code>
+          </div>
+        </div>
+
+        <div class="result-buttons">
+          <a id="downloadPackLink" class="btn-primary btn-download" download="rime-frost-custom.lokeypack" href="#">
+            <span data-i18n="downloadPackBtn">⬇ 下载 .lokeypack 词库包</span>
+          </a>
+          <button id="copyShaBtn" class="btn-secondary" type="button" data-i18n="copyShaBtn">复制 SHA-256</button>
+          <button id="downloadShaBtn" class="btn-secondary" type="button" data-i18n="downloadShaBtn">下载 .sha256 校验文件</button>
+        </div>
+
+        <p class="import-guide" data-i18n="importGuide">
+          <strong>导入 Lokey 方法：</strong>iPhone 下载完成后，在系统「文件」App 中点按该 <code>.lokeypack</code> 文件选择「用 Lokey 打开」（或打开 <strong>Lokey → 词库数据 → 导入外部词库包</strong> 选择该文件并核对上方 SHA-256）即可一键启用。
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p data-i18n="footerNote">
+      开源协议 GPL-3.0 · 词库编译全程运行于本地浏览器 Web Worker，无任何服务端通信 · 适配 Lokey iOS 离线输入法
+    </p>
+  </footer>
+
+  <script src="./app.js?v=2"></script>
+</body>
+</html>
