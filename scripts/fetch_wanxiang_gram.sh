@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 WANXIANG_GRAM_URL="${WANXIANG_GRAM_URL:-https://github.com/amzxyz/rime-wanxiang-data/releases/download/LTS/wanxiang-lts-zh-hans.gram}"
-WANXIANG_GRAM_SHA256="${WANXIANG_GRAM_SHA256:-e9ddd501b7d536bc5ea1346f8f900ae49a719a05be349e0a17cb27e717143ca5}"
+WANXIANG_GRAM_SHA256="${WANXIANG_GRAM_SHA256:-f01ab9c6343840d5e0a65f1397e1150e6d82a4c4521070a5264dfd7d59fe6aa7}"
 WANXIANG_GRAM_ALLOW_FLOATING="${WANXIANG_GRAM_ALLOW_FLOATING:-0}"
 DEST_DIR="$REPO_DIR/vendor/wanxiang"
 DEST_FILE="$DEST_DIR/wanxiang-lts-zh-hans.gram"

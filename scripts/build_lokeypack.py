@@ -387,11 +387,17 @@ CURATED_ENGLISH_BOOST: dict[str, tuple[str, int]] = {
     "discord": ("Discord", -1760),
     "slack": ("Slack", -1820),
     "notion": ("Notion", -1780),
+    "obsidian": ("Obsidian", -1780),
+    "raycast": ("Raycast", -1780),
+    "grok": ("Grok", -1780),
+    "lark": ("Lark", -1800),
     "figma": ("Figma", -1780),
     "netflix": ("Netflix", -1760),
     "spotify": ("Spotify", -1760),
     "bilibili": ("Bilibili", -1780),
     "playstation": ("PlayStation", -1760),
+    "ps5": ("PS5", -1780),
+    "xbox": ("Xbox", -1800),
     "nintendoswitch": ("Nintendo Switch", -1760),
     "steam": ("Steam", -1820),
     "microsoft": ("Microsoft", -1760),
@@ -1088,6 +1094,13 @@ def main(argv: list[str] | None = None) -> int:
     for conts in CURATED_CONVERSATIONAL_ASSOC.values():
         protected_words.update(conts)
 
+    curated_idioms: set[str] = set()
+    chengyu_path = frost_dir / "cn_dicts_common" / "chengyu.dict.yaml"
+    if chengyu_path.exists():
+        for txt, _, _ in parse_rime_dict(chengyu_path):
+            if len(txt) == 4:
+                curated_idioms.add(txt)
+
     excluded_fragments: set[str] = set()
     excl_path = frost_dir / "others" / "剔除词.txt"
     if excl_path.exists():
@@ -1234,7 +1247,10 @@ def main(argv: list[str] | None = None) -> int:
                 elif not allow_zero:
                     continue
                 elif path.name == "idiom.dict.yaml" and text not in empirical_word_weights and not is_protected:
-                    continue
+                    if text in curated_idioms and len(syls) == 4 and all(c in chars_8105 for c in text):
+                        eff_w = max(zero_fallback, 12.0)
+                    else:
+                        continue
                 elif path.name == "corrections.dict.yaml" and len(text) >= 2:
                     emp_base = empirical_word_weights.get(text, 900.0)
                     eff_w = max(960.0, min(2600.0, emp_base * 0.42))
@@ -1635,10 +1651,14 @@ def main(argv: list[str] | None = None) -> int:
             node = child
         node.words.append((s_off, s_len, score_q8))
 
+        syl_len = len(syls)
         if (
-            (2 <= len(syls) <= 5 and weight >= 120.0)
-            or (6 <= len(syls) <= 8 and weight >= 300.0)
-            or (2 <= len(syls) <= 8 and text in protected_words)
+            (syl_len == 2 and weight >= 120.0)
+            or (syl_len == 3 and weight >= 35.0)
+            or (syl_len == 4 and (weight >= 15.0 or (text in curated_idioms and weight >= 5.0)))
+            or (syl_len == 5 and weight >= 50.0)
+            or (6 <= syl_len <= 8 and weight >= 250.0)
+            or (2 <= syl_len <= 8 and text in protected_words)
         ):
             acronym = "".join(s[0] for s in syls)
             code_be = pack_code_be(acronym)
@@ -1793,6 +1813,32 @@ def main(argv: list[str] | None = None) -> int:
             assoc_map[pref][cont] = max(assoc_map[pref].get(cont, 0), 3000 - rank_i * 65)
 
     spectral_assoc_map: dict[str, dict[str, int]] = {p: dict(cs) for p, cs in assoc_map.items()}
+
+    # Derive 2+2 and 3+1 continuations for curated 4-char idioms and high-frequency 4-char phrases
+    # without altering spectral_assoc_map or overriding high-frequency conversational prefixes.
+    idiom_assoc_added = 0
+    for (txt, _), w in cn_entries.items():
+        if len(txt) != 4 or not all(c in simp_chars for c in txt):
+            continue
+        is_curated_idiom = txt in curated_idioms
+        if not ((is_curated_idiom and w >= 8.0) or w >= 180.0):
+            continue
+        pref2, cont2 = txt[:2], txt[2:]
+        if pref2 != cont2:
+            scale2 = 280.0 if is_curated_idiom else 250.0
+            cap2 = 1450 if is_curated_idiom else 1350
+            floor2 = 240 if is_curated_idiom else 220
+            sc2 = max(floor2, min(cap2, int(round(math.log10(max(w, 1.0) + 1.0) * scale2))))
+            if sc2 > assoc_map[pref2].get(cont2, 0):
+                assoc_map[pref2][cont2] = sc2
+                idiom_assoc_added += 1
+        if is_curated_idiom and w >= 20.0:
+            pref3, cont1 = txt[:3], txt[3:]
+            sc3 = max(260, min(1600, int(round(math.log10(max(w, 1.0) + 1.0) * 300.0))))
+            if sc3 > assoc_map[pref3].get(cont1, 0):
+                assoc_map[pref3][cont1] = sc3
+                idiom_assoc_added += 1
+    print(f"    Derived {idiom_assoc_added:,} four-character idiom/phrase continuations into association table.")
 
     if os.environ.get("LOKEY_SKIP_CONV_BIGRAMS") != "1":
         conv_path = data_dir / "conversational-bigrams.tsv"

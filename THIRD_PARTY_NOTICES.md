@@ -7,7 +7,7 @@
 ## 1. gaboolic/rime-frost (GPL-3.0)
 
 - **Upstream Repository**: https://github.com/gaboolic/rime-frost
-- **Pinned Baseline Commit**: `dd2b96d651da0f1221ec9112c4759a4819137a7a` (`2026-12-01`)
+- **Pinned Baseline Commit**: `5f335b5bdfa4ee88fae760c2981cad3969de1210` (`2026-12-05`)
 - **License**: GNU General Public License v3.0 — see `LICENSE` and `LICENSES/rime-frost-GPL-3.0.txt`
 - **Scope**: `scripts/build_lokeypack.py` compiles Chinese dictionary tables (`cn_dicts/*.dict.yaml`, `cn_dicts_cell/*.dict.yaml`), frequency/orthography lists (`others/*.txt`), and English/CN-EN mixed tables (`en_dicts/*`) into `rime-frost.lokeypack` (excluding Emoji and OpenCC tables).
 - **Upstream Acknowledgements**: `gaboolic/rime-frost` acknowledges and builds upon projects including:
@@ -50,7 +50,7 @@
 ## 5. Wanxiang Rime Grammar Model (`amzxyz/rime-wanxiang-data`, CC BY 4.0)
 
 - **Optional Build Input**: `vendor/wanxiang/wanxiang-lts-zh-hans.gram` (fetched via `scripts/fetch_wanxiang_gram.sh`)
-- **Upstream Source**: https://github.com/amzxyz/rime-wanxiang-data/releases/tag/LTS (`wanxiang-lts-zh-hans.gram`, SHA-256 `e9ddd501b7d536bc5ea1346f8f900ae49a719a05be349e0a17cb27e717143ca5`)
+- **Upstream Source**: https://github.com/amzxyz/rime-wanxiang-data/releases/tag/LTS (`wanxiang-lts-zh-hans.gram`, SHA-256 `f01ab9c6343840d5e0a65f1397e1150e6d82a4c4521070a5264dfd7d59fe6aa7`)
 - **Author & Contributors**: `amzxyz` and Rime Wanxiang contributors.
 - **License**: Creative Commons Attribution 4.0 International (`CC BY 4.0`) — https://creativecommons.org/licenses/by/4.0/
 - **Modifications**: Converted offline by `scripts/grammar_segment.py` into quantized transition tables embedded inside `rime-frost.lokeypack`.

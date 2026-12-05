@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 RIME_FROST_URL="${RIME_FROST_URL:-https://github.com/gaboolic/rime-frost.git}"
-RIME_FROST_COMMIT="${RIME_FROST_COMMIT:-dd2b96d651da0f1221ec9112c4759a4819137a7a}"
+RIME_FROST_COMMIT="${RIME_FROST_COMMIT:-5f335b5bdfa4ee88fae760c2981cad3969de1210}"
 VENDOR_DIR="$REPO_DIR/vendor/rime-frost"
 
 usage() {

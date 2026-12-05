@@ -291,6 +291,89 @@ def main() -> int:
                 )
                 return 1
 
+    def pack_code_be(acronym: str) -> int:
+        raw_b = acronym.encode("ascii")[:8].ljust(8, b"\x00")
+        return struct.unpack(">Q", raw_b)[0]
+
+    def lookup_jianpin(acronym: str) -> list[str]:
+        target = pack_code_be(acronym)
+        lo, hi = 0, jp_count
+        while lo < hi:
+            mid = (lo + hi) >> 1
+            k = struct.unpack_from(">Q", mv, jp_off + mid * 16)[0]
+            if k < target:
+                lo = mid + 1
+            else:
+                hi = mid
+        out: list[str] = []
+        idx = lo
+        while idx < jp_count:
+            k = struct.unpack_from(">Q", mv, jp_off + idx * 16)[0]
+            if k != target:
+                break
+            w_off, w_len, _ = struct.unpack_from("<IHh", mv, jp_off + idx * 16 + 8)
+            out.append(read_pool_str(mv, pool_off, pool_size, w_off, w_len))
+            idx += 1
+        return out
+
+    def lookup_assoc(prefix: str) -> list[str]:
+        target = prefix.encode("utf-8")
+        lo, hi = 0, assoc_count
+        while lo < hi:
+            mid = (lo + hi) >> 1
+            k_off, _, k_len, _, _, _ = struct.unpack_from("<IIHHhH", mv, assoc_off + mid * 16)
+            k_bytes = bytes(mv[pool_off + k_off : pool_off + k_off + k_len])
+            if k_bytes < target:
+                lo = mid + 1
+            else:
+                hi = mid
+        out: list[str] = []
+        idx = lo
+        while idx < assoc_count:
+            k_off, v_off, k_len, v_len, _, _ = struct.unpack_from("<IIHHhH", mv, assoc_off + idx * 16)
+            if bytes(mv[pool_off + k_off : pool_off + k_off + k_len]) != target:
+                break
+            out.append(read_pool_str(mv, pool_off, pool_size, v_off, v_len))
+            idx += 1
+        return out
+
+    for acronym, expected_word in [
+        ("hstz", "画蛇添足"),
+        ("wmzk", "望梅止渴"),
+        ("xzst", "雪中送炭"),
+        ("pfcz", "破釜沉舟"),
+        ("ysen", "一石二鸟"),
+        ("qsbx", "七上八下"),
+        ("qdtg", "巧夺天工"),
+        ("gkts", "隔空投送"),
+        ("xqtd", "星穹铁道"),
+        ("hshwk", "黑神话悟空"),
+    ]:
+        jp_hits = lookup_jianpin(acronym)
+        if expected_word not in jp_hits:
+            print(f"ERROR: Jianpin '{acronym}' missing expected word '{expected_word}' (got {jp_hits[:5]})", file=sys.stderr)
+            return 1
+
+    for pref, expected_cont in [
+        ("画蛇", "添足"),
+        ("莫名", "其妙"),
+        ("雪中", "送炭"),
+        ("破釜", "沉舟"),
+        ("一帆", "风顺"),
+        ("望梅", "止渴"),
+        ("锦上", "添花"),
+        ("画蛇添", "足"),
+    ]:
+        ac_hits = lookup_assoc(pref)
+        if expected_cont not in ac_hits:
+            print(f"ERROR: Association '{pref}' missing expected continuation '{expected_cont}' (got {ac_hits[:5]})", file=sys.stderr)
+            return 1
+
+    obs = lookup_english("obsidian")
+    if obs is None or obs[0] != "Obsidian":
+        print(f"ERROR: Expected 'Obsidian' display casing for 'obsidian', got {obs}", file=sys.stderr)
+        return 1
+
     print(
         f"VERIFY OK: {pack_path.name} ({total_len:,} bytes, sha256={actual_sha[:16]}..., "
         f"cn={word_count:,}, jp={jp_count:,}, en={en_count:,}, assoc={assoc_count:,}, gram={gseg_summary})"
