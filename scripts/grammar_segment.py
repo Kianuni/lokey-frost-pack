@@ -384,11 +384,12 @@ def _prune_ctx_edges(
     non_top1: frozenset[str],
     ctx_is_homo: bool,
     ctx_is_high_freq: bool = False,
+    attested_compounds: frozenset[str] = frozenset(),
 ) -> list[tuple[str, int]]:
     clen = len(ctx)
     if clen == 2:
         lane_a_cap = 96 if ctx_is_high_freq else 44
-        lane_b_cap = (52 if ctx_is_high_freq else 24) if ctx_is_homo else (16 if ctx_is_high_freq else 8)
+        lane_b_cap = (56 if ctx_is_high_freq else 24) if ctx_is_homo else (16 if ctx_is_high_freq else 8)
     elif clen == 1:
         lane_a_cap = 34 if ctx_is_high_freq else 14
         lane_b_cap = 16 if ctx_is_high_freq else 6
@@ -397,7 +398,7 @@ def _prune_ctx_edges(
         lane_b_cap = (28 if ctx_is_high_freq else 16) if ctx_is_homo else 8
 
     lane_a: list[tuple[int, int, str]] = []
-    lane_b: list[tuple[int, str]] = []
+    lane_b: list[tuple[int, int, str]] = []
     min_lane_b = 110 if ctx_is_homo else 175
 
     for tgt, bq8 in tgt_map.items():
@@ -405,22 +406,25 @@ def _prune_ctx_edges(
             continue
         is_non_top1 = tgt in non_top1
         is_close_top1 = (not is_non_top1) and (tgt in close_top1)
+        is_attested = bool(attested_compounds) and ((ctx + tgt) in attested_compounds)
         if is_non_top1 or is_close_top1:
-            pri = bq8 + (36 if is_non_top1 else 12)
+            pri = bq8 + (36 if is_non_top1 else 12) + (16 if is_attested else 0)
             lane_a.append((pri, bq8, tgt))
         elif bq8 >= min_lane_b:
-            lane_b.append((bq8, tgt))
+            pri_b = bq8 + (165 if is_attested else 0)
+            lane_b.append((pri_b, bq8, tgt))
 
     lane_a.sort(key=lambda x: (-x[0], -x[1], x[2]))
     kept: list[tuple[str, int]] = [(tgt, bq8) for _, bq8, tgt in lane_a[:lane_a_cap]]
 
     for _, bq8, tgt in lane_a[lane_a_cap:]:
         if bq8 >= min_lane_b:
-            lane_b.append((bq8, tgt))
+            pri_b = bq8 + (165 if (bool(attested_compounds) and ((ctx + tgt) in attested_compounds)) else 0)
+            lane_b.append((pri_b, bq8, tgt))
 
     if lane_b and lane_b_cap > 0:
-        lane_b.sort(key=lambda x: (-x[0], x[1]))
-        for bq8, tgt in lane_b[:lane_b_cap]:
+        lane_b.sort(key=lambda x: (-x[0], -x[1], x[2]))
+        for _, bq8, tgt in lane_b[:lane_b_cap]:
             kept.append((tgt, bq8))
     return kept
 
@@ -432,6 +436,7 @@ _FORK_HOMO_ACTIVE: frozenset[str] = frozenset()
 _FORK_CLOSE_TOP1: frozenset[str] = frozenset()
 _FORK_NON_TOP1: frozenset[str] = frozenset()
 _FORK_HIGH_FREQ_CTX: frozenset[str] = frozenset()
+_FORK_ATTESTED_COMPOUNDS: frozenset[str] = frozenset()
 
 
 def _scan_gram_chunk(contexts_chunk: list[str]) -> tuple[list[tuple[str, int, list[tuple[str, int]]]], int]:
@@ -488,7 +493,7 @@ def _scan_gram_chunk(contexts_chunk: list[str]) -> tuple[list[tuple[str, int, li
         if local_map:
             ctx_is_homo = _is_ctx_homophone_active(ctx, homo_active)
             pruned = _prune_ctx_edges(
-                ctx, local_map, close_top1, non_top1, ctx_is_homo, ctx in _FORK_HIGH_FREQ_CTX
+                ctx, local_map, close_top1, non_top1, ctx_is_homo, ctx in _FORK_HIGH_FREQ_CTX, _FORK_ATTESTED_COMPOUNDS
             )
             if pruned:
                 results.append((ctx, rear_q8, pruned))
@@ -506,10 +511,13 @@ def build_gseg_image(
     max_c2_contexts: int = 28000,
     max_c3_word_contexts: int = 22000,
 ) -> tuple[bytes, dict[str, int]]:
-    global _FORK_GRAM_READER, _FORK_ROOT_TRIE, _FORK_NOISY_DE, _FORK_HOMO_ACTIVE, _FORK_CLOSE_TOP1, _FORK_NON_TOP1, _FORK_HIGH_FREQ_CTX
+    global _FORK_GRAM_READER, _FORK_ROOT_TRIE, _FORK_NOISY_DE, _FORK_HOMO_ACTIVE, _FORK_CLOSE_TOP1, _FORK_NON_TOP1, _FORK_HIGH_FREQ_CTX, _FORK_ATTESTED_COMPOUNDS
     t_start = time.time()
 
     homo_active, close_top1, non_top1 = build_homophone_sensitivity_sets(cn_entries, word_max_w)
+    attested_compounds = frozenset(
+        w for w, wt in word_max_w.items() if 4 <= len(w) <= 5 and wt >= 10.0 and is_cjk_bmp(w)
+    )
     high_freq_w2 = sorted(
         ((w, wt) for w, wt in word_max_w.items() if len(w) == 2 and is_cjk_bmp(w)),
         key=lambda x: (-x[1], x[0]),
@@ -587,6 +595,21 @@ def build_gseg_image(
         prev = bucket.get(tgt, 0)
         if bonus_q8 > prev:
             bucket[tgt] = bonus_q8
+
+    if cn_entries:
+        for (txt, _), wt in cn_entries.items():
+            if wt < 20.0 or not is_cjk_bmp(txt) or not all(c in simp_chars for c in txt):
+                continue
+            if len(txt) == 4:
+                c2, t2 = txt[:2], txt[2:]
+                if word_max_w.get(c2, 0.0) >= 15.0 and word_max_w.get(t2, 0.0) >= 15.0 and (c2 in homo_active or t2 in homo_active):
+                    sc = max(145, min(260, int(round(115.0 + 38.0 * math.log10(wt + 1.0)))))
+                    record_edge(c2, t2, sc)
+            elif len(txt) == 5 and txt[2] in FUNCTION_BRIDGE_SUFFIXES:
+                c2, c3, t2 = txt[:2], txt[:3], txt[3:]
+                if word_max_w.get(c2, 0.0) >= 15.0 and word_max_w.get(t2, 0.0) >= 15.0 and (c2 in homo_active or t2 in homo_active):
+                    sc = max(145, min(260, int(round(115.0 + 38.0 * math.log10(wt + 1.0)))))
+                    record_edge(c3, t2, sc)
 
     if frost_dir is not None:
         t_corp = time.time()
@@ -704,6 +727,7 @@ def build_gseg_image(
             _FORK_CLOSE_TOP1 = close_top1
             _FORK_NON_TOP1 = non_top1
             _FORK_HIGH_FREQ_CTX = high_freq_ctx_set
+            _FORK_ATTESTED_COMPOUNDS = attested_compounds
 
             use_workers = 1
             if "fork" in mp.get_all_start_methods() and os.environ.get("LOKEY_GRAM_WORKERS") != "1":
@@ -742,6 +766,7 @@ def build_gseg_image(
         finally:
             _FORK_GRAM_READER = None
             _FORK_ROOT_TRIE = None
+            _FORK_ATTESTED_COMPOUNDS = frozenset()
             reader.close()
 
         print(
@@ -758,7 +783,9 @@ def build_gseg_image(
         if ckey is None:
             continue
         ctx_is_homo = _is_ctx_homophone_active(ctx, homo_active)
-        pruned_items = _prune_ctx_edges(ctx, tgt_map, close_top1, non_top1, ctx_is_homo, ctx in high_freq_ctx_set)
+        pruned_items = _prune_ctx_edges(
+            ctx, tgt_map, close_top1, non_top1, ctx_is_homo, ctx in high_freq_ctx_set, attested_compounds
+        )
         if not pruned_items:
             continue
         if not ctx_is_homo and pruned_items[0][1] < 95:
