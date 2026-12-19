@@ -153,6 +153,7 @@ python3 scripts/build_lokeypack.py \
 <p align="center">
   <sub>
     <strong>Kianuni 苹果生态开源矩阵 · Apple Ecosystem Works</strong><br>
+    <a href="https://github.com/Kianuni/Cutlo">Cutlo</a> ·
     <a href="https://github.com/Kianuni/Erosion-CN">Erosion-CN</a> ·
     <a href="https://github.com/Kianuni/AppleFlow">AppleFlow</a> ·
     <a href="https://github.com/Kianuni/AppleLens">AppleLens</a> ·
