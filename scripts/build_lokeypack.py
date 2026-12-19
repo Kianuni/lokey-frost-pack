@@ -425,7 +425,30 @@ CURATED_ENGLISH_BOOST: dict[str, tuple[str, int]] = {
     "app": ("App", -1650),
     "bug": ("Bug", -1800),
     "ok": ("OK", -1600),
+    "okay": ("okay", -1920),
+    "yes": ("yes", -1950),
+    "no": ("no", -2080),
+    "hey": ("hey", -2080),
+    "bye": ("bye", -2080),
     "vip": ("VIP", -1780),
+    "ktv": ("KTV", -1920),
+    "atm": ("ATM", -1920),
+    "nfc": ("NFC", -1920),
+    "hdr": ("HDR", -1940),
+    "fps": ("FPS", -1940),
+    "otg": ("OTG", -1950),
+    "diy": ("DIY", -1920),
+    "faq": ("FAQ", -1940),
+    "ceo": ("CEO", -1920),
+    "cto": ("CTO", -1940),
+    "cfo": ("CFO", -1950),
+    "asap": ("ASAP", -1900),
+    "btw": ("BTW", -1920),
+    "fyi": ("FYI", -1920),
+    "imo": ("IMO", -1940),
+    "tbh": ("TBH", -1940),
+    "omw": ("OMW", -1940),
+    "eta": ("ETA", -1950),
     "pro": ("Pro", -1800),
     "pdf": ("PDF", -1800),
     "ppt": ("PPT", -1800),
@@ -467,6 +490,17 @@ CURATED_ENGLISH_BOOST: dict[str, tuple[str, int]] = {
     "whats": ("what's", -1850),
     "lets": ("let's", -1860),
     "theres": ("there's", -1850),
+    "wheres": ("where's", -1850),
+    "whos": ("who's", -1860),
+    "hows": ("how's", -1860),
+    "im": ("I'm", -1840),
+    "ive": ("I've", -1840),
+    "youre": ("you're", -1840),
+    "theyre": ("they're", -1850),
+    "theyve": ("they've", -1860),
+    "theyll": ("they'll", -1860),
+    "theyd": ("they'd", -1860),
+    "weve": ("we've", -1850),
     "oclock": ("o'clock", -1860),
     "helloworld": ("Hello World", -1720),
     "goodmorning": ("good morning", -1740),
@@ -1059,6 +1093,7 @@ def main(argv: list[str] | None = None) -> int:
         "target-deltas.tsv",
         "commit-deltas.tsv",
         "conversational-bigrams.tsv",
+        "english-freq-ranks.txt",
         "model_core.bin.zlib",
         "model_chars.txt",
     ):
@@ -1571,6 +1606,14 @@ def main(argv: list[str] | None = None) -> int:
     print("==> [2/5] Scanning English & CN-EN mixed-input dictionaries...")
     en_map: dict[str, tuple[str, int]] = {}
 
+    en_freq_rank: dict[str, int] = {}
+    en_freq_path = data_dir / "english-freq-ranks.txt"
+    if en_freq_path.is_file():
+        for r_idx, raw_w in enumerate(en_freq_path.read_text(encoding="utf-8", errors="ignore").splitlines()):
+            lw = raw_w.strip().lower()
+            if lw and lw not in en_freq_rank:
+                en_freq_rank[lw] = r_idx
+
     cn_en_path = frost_dir / "en_dicts" / "cn_en.txt"
     if cn_en_path.exists():
         for raw in cn_en_path.read_text(encoding="utf-8", errors="ignore").splitlines():
@@ -1585,7 +1628,6 @@ def main(argv: list[str] | None = None) -> int:
         p = frost_dir / en_rel
         if not p.exists():
             continue
-        rank = 0
         for disp, code, _ in parse_rime_dict(p):
             key = code.strip().lower()
             if not (2 <= len(key) <= 24 and key.isalpha()):
@@ -1600,16 +1642,42 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             if is_single_token and NON_ALNUM_RE.sub("", disp.lower()) != key and key in en_map:
                 continue
-            rank += 1
+            freq_rank = en_freq_rank.get(key, 999999)
             if is_exact_phrase:
                 base_score = -2120 if idx_file == 1 else -2180
             else:
-                base_score = -2250 if len(key) >= 4 else -2450
                 if idx_file == 1:
                     base_score = -2180
+                elif len(key) >= 4:
+                    base_score = -2200 if freq_rank < 1500 else (-2225 if freq_rank < 6000 else -2250)
+                else:
+                    base_score = -2380 if freq_rank < 1500 else (-2430 if freq_rank < 6000 else -2480)
             prev = en_map.get(key)
             if prev is None or base_score > prev[1]:
                 en_map[key] = (disp, base_score)
+
+    core_basic_english_backfill = (
+        "an", "its", "the", "that", "this", "with", "working",
+        "am", "is", "are", "was", "were", "be", "been", "being",
+        "have", "has", "had", "having", "do", "does", "did", "doing", "done",
+        "says", "shown", "feet", "gotten", "stories", "among",
+        "realized", "analyzed", "organizations", "labeled", "signaling",
+        "tumors", "characterized", "stayed", "employees",
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+        "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+        "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+        "hundred", "thousand", "million", "billion", "trillion",
+        "hundreds", "thousands", "millions", "billions",
+    )
+    for bw in core_basic_english_backfill:
+        freq_rank = en_freq_rank.get(bw, 1000)
+        if len(bw) >= 4:
+            b_score = -2200 if freq_rank < 1500 else (-2225 if freq_rank < 6000 else -2250)
+        else:
+            b_score = -2380 if freq_rank < 1500 else (-2430 if freq_rank < 6000 else -2480)
+        prev = en_map.get(bw)
+        if prev is None or b_score > prev[1]:
+            en_map[bw] = (prev[0] if prev is not None else bw, b_score)
 
     for k, val in CURATED_ENGLISH_BOOST.items():
         en_map[k] = val

@@ -42,8 +42,8 @@
 
 ## 4. Statistical Association & Pre-Compiled Model Tables
 
-- **Files**: `data/conversational-bigrams.tsv`, `data/conversational-assoc-v2.tsv`, `data/model_core.bin.zlib`, `data/model_chars.txt`, `data/ext_part1.bin`, `data/ext_part2.bin`, `data/ext_part3.bin`
-- **Sources & Licenses**: Pre-compiled numerical scoring tables derived from `UD_Chinese-GSDSimp` `v2.16` (`CC-BY-SA-4.0`) and permissive (`MIT` / `Apache-2.0`) Chinese linguistic frequency statistics; no raw corpus text or upstream model weights are redistributed.
+- **Files**: `data/conversational-bigrams.tsv`, `data/conversational-assoc-v2.tsv`, `data/english-freq-ranks.txt`, `data/model_core.bin.zlib`, `data/model_chars.txt`, `data/ext_part1.bin`, `data/ext_part2.bin`, `data/ext_part3.bin`
+- **Sources & Licenses**: Pre-compiled numerical scoring tables derived from `UD_Chinese-GSDSimp` `v2.16` (`CC-BY-SA-4.0`), permissive (`MIT` / `Apache-2.0`) Chinese linguistic frequency statistics, and Open American National Corpus (`OANC`) / `SCOWL <= 70` English word-frequency tiers (see `LICENSES/SCOWL.txt`); no raw corpus text or upstream model weights are redistributed.
 
 ---
 

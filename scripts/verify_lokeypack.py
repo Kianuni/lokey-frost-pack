@@ -16,7 +16,15 @@ REQUIRED_ENGLISH_TOKENS = [
     "ppt", "pro", "sdk", "sql", "ssh", "tsx", "url", "usb", "vim", "vip",
     "vpn", "vue", "web", "xml", "zip",
     "java", "react", "flutter", "spring", "redis", "mysql", "docker",
-    "iphone", "google", "rime", "lokey",
+    "iphone", "google", "rime", "lokey", "im", "youre",
+]
+
+REQUIRED_ENGLISH_TIER_WORDS: list[tuple[str, int]] = [
+    ("the", -2380), ("an", -2380), ("its", -2380), ("was", -2380),
+    ("has", -2380), ("did", -2380), ("ten", -2380),
+    ("that", -2200), ("this", -2200), ("with", -2200), ("working", -2200),
+    ("does", -2200), ("stories", -2200), ("seven", -2200), ("eight", -2200), ("nine", -2200),
+    ("yes", -1950), ("no", -2080), ("ktv", -1920),
 ]
 
 REQUIRED_CHINESE_WORDS: list[tuple[str, tuple[str, ...], int]] = [
@@ -263,6 +271,15 @@ def main() -> int:
             return 1
         if hit[1] < -1900:
             print(f"ERROR: English token '{tok}' has weak score {hit[1]} (display='{hit[0]}')", file=sys.stderr)
+            return 1
+
+    for tok, min_q8 in REQUIRED_ENGLISH_TIER_WORDS:
+        hit = lookup_english(tok)
+        if hit is None:
+            print(f"ERROR: Missing required core English word '{tok}'", file=sys.stderr)
+            return 1
+        if hit[1] < min_q8:
+            print(f"ERROR: Core English word '{tok}' has weak score {hit[1]} < {min_q8} (display='{hit[0]}')", file=sys.stderr)
             return 1
 
     for w_txt, syls, min_q8 in REQUIRED_CHINESE_WORDS:
