@@ -47,6 +47,21 @@ REQUIRED_CHINESE_WORDS: list[tuple[str, tuple[str, ...], int]] = [
     ("自然码", ("zi", "ran", "ma"), -3200),
     ("攻略", ("gong", "lve"), -3300),
     ("虐待", ("nve", "dai"), -3500),
+    ("蜗牛", ("gua", "niu"), -3200),
+    ("包括", ("bao", "gua"), -3000),
+    ("液体", ("yi", "ti"), -3200),
+    ("垃圾", ("le", "se"), -3600),
+    ("暂停", ("zhan", "ting"), -3600),
+]
+
+MAINLAND_PRIMARY_NON_REGRESSION: list[tuple[tuple[str, ...], str, str]] = [
+    (("yi", "ti"), "一体", "液体"),
+    (("zhan", "shi"), "展示", "暂时"),
+    (("zhan", "ting"), "展厅", "暂停"),
+    (("bu", "zou"), "不走", "步骤"),
+    (("gua", "hao"), "挂号", "括号"),
+    (("fen", "bi"), "粉笔", "分泌"),
+    (("qian", "wei"), "前卫", "纤维"),
 ]
 
 
@@ -290,6 +305,23 @@ def main() -> int:
         if words_at[w_txt] < min_q8:
             print(
                 f"ERROR: Chinese word '{w_txt}' under {syls} has weak score {words_at[w_txt]} < {min_q8}",
+                file=sys.stderr,
+            )
+            return 1
+
+    for syls, ml_primary, tw_secondary in MAINLAND_PRIMARY_NON_REGRESSION:
+        words_at = lookup_trie_words(syls)
+        if ml_primary not in words_at or tw_secondary not in words_at:
+            print(
+                f"ERROR: Missing primary '{ml_primary}' or variant '{tw_secondary}' under {syls}",
+                file=sys.stderr,
+            )
+            return 1
+        best_word = max(words_at.items(), key=lambda kv: kv[1])[0]
+        if best_word != ml_primary or words_at[ml_primary] - words_at[tw_secondary] < 400:
+            print(
+                f"ERROR: Mainland primary regression under {syls}: best='{best_word}' "
+                f"('{ml_primary}'={words_at[ml_primary]} vs '{tw_secondary}'={words_at[tw_secondary]})",
                 file=sys.stderr,
             )
             return 1

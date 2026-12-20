@@ -2,7 +2,7 @@
   <br>
   <h1>lokey-frost-pack</h1>
   <p><strong>面向 <a href="https://lokeyink.com/">Lokey</a>（1:1 原生手感 · 支持全拼/九宫格/双拼与一笔滑行的物理零联网 iOS 输入法）的 55.6 万词白霜外部词库包与离线编译器</strong></p>
-  <p>静态单文件免加载热挂载（<code>83.79 MB</code>） · 支持本地 SHA-256 核验、浏览器可视化合包与 <code>--extra-dict</code> 离线定制</p>
+  <p>静态单文件免加载热挂载（<code>83.81 MB</code>） · 支持本地 SHA-256 核验、浏览器可视化合包与 <code>--extra-dict</code> 离线定制</p>
   <p>
     <a href="https://lokeyink.com/"><strong>🌐 Lokey 产品官网</strong></a> ·
     <a href="https://apps.apple.com/app/lokey/id6837653938"><strong>🍎 App Store 下载</strong></a> ·
@@ -18,7 +18,7 @@
     <a href="https://github.com/Kianuni/lokey-frost-pack/releases/latest"><img alt="Latest Release" src="https://img.shields.io/github/v/release/Kianuni/lokey-frost-pack?style=flat-square&color=0EA5E9&label=Latest%20Pack"></a>
     <a href="https://lokeyink.com/"><img alt="Lokey Showcase" src="https://img.shields.io/badge/Lokey-Native%20Feel%20%C2%B7%20Offline-1D232A?style=flat-square"></a>
     <a href="https://github.com/Kianuni/Lokey-Audit"><img alt="Zero Network Audit" src="https://img.shields.io/badge/Client-Zero--Network%20Auditable-1E7E45?style=flat-square"></a>
-    <img alt="Word Count" src="https://img.shields.io/badge/Entries-555%2C502%20CN%20%7C%2083.79%20MB-6366F1?style=flat-square">
+    <img alt="Word Count" src="https://img.shields.io/badge/Entries-556%2C456%20CN%20%7C%2083.81%20MB-6366F1?style=flat-square">
   </p>
 </div>
 
@@ -33,15 +33,15 @@
 ### 1. 项目定位与功能概览
 
 - **词典底座（致敬开源上游）**：中文词汇表、多音字注音与基础词频源自开源项目 [`gaboolic/rime-frost`](https://github.com/gaboolic/rime-frost)（白霜词库，固定基线提交 `f0f40f031ab9d1d3feff8c6dedfe9de6e1168098`，`2026-12-18`），特此向上游维护者与社区贡献者致谢。
-- **交付内容**：将 `555,502` 条中文词条、`219,187` 条简拼索引、`21,348` 条英文/中英混输词条，以及 `419,041` 条上下文搭配与 `4,635,441` 条离线整句语法关系编译为单个静态 `.lokeypack` 文件（`83.79 MB`），在保持键盘冷启动速度与低内存占用的同时提升长句同音消歧表现。
+- **交付内容**：将 `556,456` 条中文词条、`219,187` 条简拼索引、`21,348` 条英文/中英混输词条，以及 `419,041` 条上下文搭配与 `4,635,441` 条离线整句语法关系编译为单个静态 `.lokeypack` 文件（`83.81 MB`），在保持键盘冷启动速度与低内存占用的同时提升长句同音消歧表现。
 - **与客户端的隔离边界**：`.lokeypack` 为纯粹的被动只读静态数据文件。**Lokey** 主应用与键盘扩展内置独立基础词库（不导入外部包即可正常使用全部输入方案），且物理级零联网（可参见 [`Kianuni/Lokey-Audit`](https://github.com/Kianuni/Lokey-Audit)），永远不会联网拉取词库；有更大词量需求的用户可自愿下载 `.lokeypack` 后在本地手动导入。
 
 ### 2. 产物规格与 SHA-256 校验
 
-- **当前发布版本**：`v0.9.11`（兼容 Lokey `1.0` 及后续版本；`Lokey 1.0.4+` 自动启用离线整句语法增强）
-- **词条规模**：`555,502` 条中文词条 · `219,187` 条简拼索引 · `21,348` 条英文与混输词条
-- **文件大小**：`87,857,328` 字节（`83.79 MB`）
-- **SHA-256**：`f019ff30875b089ca62eb903476fb1c87aa816c8515dee1246ef9217af176070`
+- **当前发布版本**：`v0.9.12`（兼容 Lokey `1.0` 及后续版本；`Lokey 1.0.4+` 自动启用离线整句语法增强）
+- **词条规模**：`556,456` 条中文词条 · `219,187` 条简拼索引 · `21,348` 条英文与混输词条
+- **文件大小**：`87,885,952` 字节（`83.81 MB`）
+- **SHA-256**：`92c956c78d84225dd8893edfc61b90e3d6e17c3923656b47bbee66db73375ec3`
 
 从 [GitHub Releases](https://github.com/Kianuni/lokey-frost-pack/releases/latest) 或官方高速加速源（[`packs.lokeyink.com/latest/rime-frost.lokeypack`](https://packs.lokeyink.com/latest/rime-frost.lokeypack) · [`packs.lokeyink.com/latest/rime-frost.lokeypack.sha256`](https://packs.lokeyink.com/latest/rime-frost.lokeypack.sha256)，与 GitHub Releases 保持 SHA-256 字节级一致）下载词库包与校验文件至同一目录后，可在终端核验完整性：
 
@@ -103,15 +103,15 @@ python3 scripts/build_lokeypack.py \
 ### 1. Overview & Upstream Credit
 
 - **Dictionary Foundation**: Chinese vocabulary, polyphone readings, and baseline word frequencies originate from [`gaboolic/rime-frost`](https://github.com/gaboolic/rime-frost) (pinned at commit `f0f40f031ab9d1d3feff8c6dedfe9de6e1168098`, `2026-12-18`). We gratefully acknowledge the upstream maintainers and contributors.
-- **What `.lokeypack` Delivers**: Packages `555,502` Chinese words, `219,187` Jianpin entries, `21,348` English/CN-EN mixed entries, `419,041` contextual association edges, and `4,635,441` offline sentence-grammar edges into a single `83.79 MB` static file engineered for instant cold-launch and low runtime memory on iOS.
+- **What `.lokeypack` Delivers**: Packages `556,456` Chinese words, `219,187` Jianpin entries, `21,348` English/CN-EN mixed entries, `419,041` contextual association edges, and `4,635,441` offline sentence-grammar edges into a single `83.81 MB` static file engineered for instant cold-launch and low runtime memory on iOS.
 - **Independent Host App**: `.lokeypack` is a passive, read-only static binary file. **Lokey** ships with its own independent built-in lexicon (fully functional without any external pack) and never connects to the network (auditable in [`Kianuni/Lokey-Audit`](https://github.com/Kianuni/Lokey-Audit)).
 
 ### 2. Specifications & SHA-256 Checksum
 
-- **Release**: `v0.9.11` (compatible with Lokey `1.0`+; `Lokey 1.0.4+` automatically enables offline sentence-grammar enhancements)
-- **Entries**: `555,502` Chinese words · `219,187` Jianpin · `21,348` English/mixed
-- **Size**: `87,857,328` bytes (`83.79 MB`)
-- **SHA-256**: `f019ff30875b089ca62eb903476fb1c87aa816c8515dee1246ef9217af176070`
+- **Release**: `v0.9.12` (compatible with Lokey `1.0`+; `Lokey 1.0.4+` automatically enables offline sentence-grammar enhancements)
+- **Entries**: `556,456` Chinese words · `219,187` Jianpin · `21,348` English/mixed
+- **Size**: `87,885,952` bytes (`83.81 MB`)
+- **SHA-256**: `92c956c78d84225dd8893edfc61b90e3d6e17c3923656b47bbee66db73375ec3`
 
 ```bash
 shasum -a 256 -c rime-frost.lokeypack.sha256

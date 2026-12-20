@@ -67,6 +67,41 @@ CELL_TABLES_POSITIVE_ONLY = {
     "sport.dict.yaml",
 }
 
+# Monophonic cross-strait syllable shifts (Mainland toneless syllable -> Taiwan Mandarin toneless syllable)
+# applied as secondary readings to attested common vocabulary.
+SYSTEMATIC_TAIWAN_CHAR_SHIFTS: dict[str, tuple[str, str]] = {
+    "液": ("ye", "yi"),
+    "括": ("kuo", "gua"),
+    "蜗": ("wo", "gua"),
+    "崖": ("ya", "yai"),
+    "酵": ("jiao", "xiao"),
+    "酪": ("lao", "luo"),
+    "暂": ("zan", "zhan"),
+    "骤": ("zhou", "zou"),
+    "携": ("xie", "xi"),
+    "怯": ("qie", "que"),
+    "帧": ("zhen", "zheng"),
+    "堤": ("di", "ti"),
+    "壑": ("he", "huo"),
+    "慑": ("she", "zhe"),
+    "拎": ("lin", "ling"),
+    "聘": ("pin", "ping"),
+    "艘": ("sou", "sao"),
+    "肋": ("lei", "le"),
+    "癣": ("xuan", "xian"),
+    "颤": ("chan", "zhan"),
+    "辙": ("zhe", "che"),
+    "赐": ("ci", "si"),
+    "蠕": ("ru", "ruan"),
+    "谑": ("xue", "nve"),
+    "栉": ("zhi", "jie"),
+    "撷": ("xie", "jie"),
+    "淆": ("xiao", "yao"),
+    "粳": ("jing", "geng"),
+    "隼": ("sun", "zhun"),
+    "饨": ("tun", "dun"),
+}
+
 CURATED_CONVERSATIONAL_ASSOC: dict[str, list[str]] = {
     "明天": ["我们", "见", "早上", "下午", "去", "晚上", "再说", "有空", "休息", "开始"],
     "没有": ["问题", "什么", "识别", "办法", "人", "时间", "关系", "看到", "收到", "必要", "延迟"],
@@ -1596,9 +1631,74 @@ def main(argv: list[str] | None = None) -> int:
             for s in boosted_key[1]:
                 syllable_set.add(s)
 
-    total_mass = sum(cn_entries.values())
+    mainland_cn_entries: dict[tuple[str, tuple[str, ...]], float] = dict(cn_entries)
+    slot_max_mainland: dict[tuple[str, ...], float] = {}
+    word_max_mainland: dict[str, float] = {}
+    for (m_txt, m_syls), m_w in mainland_cn_entries.items():
+        if m_w > slot_max_mainland.get(m_syls, 0.0):
+            slot_max_mainland[m_syls] = m_w
+        if m_w > word_max_mainland.get(m_txt, 0.0):
+            word_max_mainland[m_txt] = m_w
+
+    raw_tw_candidates: set[tuple[str, tuple[str, ...]]] = set()
+    for (m_txt, m_syls), m_w in mainland_cn_entries.items():
+        if not (1 <= len(m_txt) <= 4) or len(m_txt) != len(m_syls):
+            continue
+        if len(m_txt) >= 2 and (m_w < 25.0 or not all(c in chars_8105 for c in m_txt)):
+            continue
+        mutated = False
+        tw_list = list(m_syls)
+        for idx_c, ch in enumerate(m_txt):
+            shift = SYSTEMATIC_TAIWAN_CHAR_SHIFTS.get(ch)
+            if shift is not None and tw_list[idx_c] == shift[0]:
+                tw_list[idx_c] = shift[1]
+                mutated = True
+        if mutated:
+            tw_syls = tuple(tw_list)
+            if (m_txt, tw_syls) not in mainland_cn_entries and all(
+                SYLLABLE_RE.match(s) and s not in INVALID_NON_MANDARIN_SYLLABLES for s in tw_syls
+            ):
+                raw_tw_candidates.add((m_txt, tw_syls))
+
+    tw_tsv_path = data_dir / "taiwan-variant-readings.tsv"
+    if tw_tsv_path.is_file():
+        for raw_line in tw_tsv_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "\t" not in line:
+                continue
+            tw_word, tw_py = line.split("\t", 1)
+            tw_word = tw_word.strip()
+            tw_syls = tuple(tw_py.strip().lower().replace("ü", "v").split())
+            if (
+                1 <= len(tw_word) <= 6
+                and len(tw_word) == len(tw_syls)
+                and (tw_word, tw_syls) not in mainland_cn_entries
+                and all(SYLLABLE_RE.match(s) and s not in INVALID_NON_MANDARIN_SYLLABLES for s in tw_syls)
+            ):
+                raw_tw_candidates.add((tw_word, tw_syls))
+
+    taiwan_variant_keys: set[tuple[str, tuple[str, ...]]] = set()
+    for tw_word, tw_syls in sorted(raw_tw_candidates):
+        orig_w = word_max_mainland.get(tw_word, 300.0)
+        slot_top = slot_max_mainland.get(tw_syls, 0.0)
+        if slot_top <= 0.0:
+            cand_w = min(650.0, max(120.0, orig_w * 0.18))
+        elif slot_top >= 30.0:
+            cand_w = min(max(18.0, orig_w * 0.12), slot_top * 0.12)
+        else:
+            cand_w = max(0.05, slot_top * 0.45)
+        cn_entries[(tw_word, tw_syls)] = cand_w
+        taiwan_variant_keys.add((tw_word, tw_syls))
+        for s in tw_syls:
+            syllable_set.add(s)
+
+    total_mass = sum(mainland_cn_entries.values())
     norm_z = 2.28e8
-    print(f"    Loaded {len(cn_entries):,} unique (word, reading) entries across {len(syllable_set)} syllables (mass={total_mass:,.0f}, Z={norm_z:,.0f}).")
+    print(
+        f"    Loaded {len(cn_entries):,} unique (word, reading) entries "
+        f"(incl. {len(taiwan_variant_keys):,} Taiwan variant readings) across {len(syllable_set)} syllables "
+        f"(mass={total_mass:,.0f}, Z={norm_z:,.0f})."
+    )
 
     sorted_syllables = sorted(syllable_set)
     syl_to_id = {s: i + 1 for i, s in enumerate(sorted_syllables)}
@@ -1707,6 +1807,13 @@ def main(argv: list[str] | None = None) -> int:
     for (text, syls), weight in cn_entries.items():
         log_p = math.log10(max(weight, 1e-4) / norm_z)
         score_q8 = max(-15000, min(-100, int(round(log_p * 512.0))))
+        is_tw_variant = (text, syls) in taiwan_variant_keys
+        if is_tw_variant:
+            slot_top = slot_max_mainland.get(syls, 0.0)
+            if slot_top > 0.0:
+                top_q8 = max(-15000, min(-100, int(round(math.log10(max(slot_top, 1e-4) / norm_z) * 512.0))))
+                min_gap_q8 = 450 if slot_top >= 30.0 else 150
+                score_q8 = max(-15000, min(score_q8, top_q8 - min_gap_q8))
         s_off, s_len = intern_str(text)
 
         node = root
@@ -1719,6 +1826,8 @@ def main(argv: list[str] | None = None) -> int:
             node = child
         node.words.append((s_off, s_len, score_q8))
 
+        if is_tw_variant:
+            continue
         syl_len = len(syls)
         if (
             (syl_len == 2 and weight >= 120.0)
@@ -1792,7 +1901,7 @@ def main(argv: list[str] | None = None) -> int:
                 simp_chars.add(txt)
 
     word_max_w: dict[str, float] = {}
-    for (txt, _), w in cn_entries.items():
+    for (txt, _), w in mainland_cn_entries.items():
         if w > word_max_w.get(txt, 0.0):
             word_max_w[txt] = w
 
@@ -1822,7 +1931,7 @@ def main(argv: list[str] | None = None) -> int:
         if sc > cur:
             assoc_map[pref][cont] = sc
 
-    for (txt, _), w in cn_entries.items():
+    for (txt, _), w in mainland_cn_entries.items():
         tlen = len(txt)
         if tlen < 2 or tlen > 6 or w < 15.0:
             continue
@@ -1885,7 +1994,7 @@ def main(argv: list[str] | None = None) -> int:
     # Derive 2+2 and 3+1 continuations for curated 4-char idioms and high-frequency 4-char phrases
     # without altering spectral_assoc_map or overriding high-frequency conversational prefixes.
     idiom_assoc_added = 0
-    for (txt, _), w in cn_entries.items():
+    for (txt, _), w in mainland_cn_entries.items():
         if len(txt) != 4 or not all(c in simp_chars for c in txt):
             continue
         is_curated_idiom = txt in curated_idioms
@@ -1957,8 +2066,8 @@ def main(argv: list[str] | None = None) -> int:
 
     final_assoc: list[tuple[int, int, int, int, int, int]] = []
     commit_index = commit_choice_index(data_dir)
-    ranking_index = {**assoc_map, **short_homophone_cues(cn_entries, frost_dir),
-                     **mixed_phrase_index(cn_entries, frost_dir, norm_z, data_dir), **conversational_endings(),
+    ranking_index = {**assoc_map, **short_homophone_cues(mainland_cn_entries, frost_dir),
+                     **mixed_phrase_index(mainland_cn_entries, frost_dir, norm_z, data_dir), **conversational_endings(),
                      **commit_index}
     for pref in sorted(ranking_index, key=lambda s: s.encode("utf-8")):
         is_special = pref[:1] in ("!", ":", "=", "~", "@", "$", "#") or pref in CURATED_CONVERSATIONAL_ASSOC
@@ -3112,7 +3221,7 @@ def main(argv: list[str] | None = None) -> int:
                     word_max_w=word_max_w,
                     simp_chars=simp_chars,
                     noisy_de_prefixes=set(NOISY_DE_VERB_PREFIXES),
-                    cn_entries=cn_entries,
+                    cn_entries=mainland_cn_entries,
                     frost_dir=frost_dir,
                     gram_path=gram_src_p,
                 )

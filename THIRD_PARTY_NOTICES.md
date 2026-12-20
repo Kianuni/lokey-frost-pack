@@ -54,3 +54,13 @@
 - **Author & Contributors**: `amzxyz` and Rime Wanxiang contributors.
 - **License**: Creative Commons Attribution 4.0 International (`CC BY 4.0`) — https://creativecommons.org/licenses/by/4.0/
 - **Modifications**: Converted offline by `scripts/grammar_segment.py` into quantized transition tables embedded inside `rime-frost.lokeypack`.
+
+---
+
+## 6. CC-CEDICT Variant Mandarin Readings (CC-BY-SA-4.0)
+
+- **File**: `data/taiwan-variant-readings.tsv`
+- **Upstream Source**: https://www.mdbg.net/chinese/dictionary?page=cc-cedict (`cedict_1_0_ts_utf-8_mdbg.txt`, published by MDBG; original CEDICT Copyright (C) 1997, 1998 Paul Andrew Denisowski)
+- **License**: Creative Commons Attribution-ShareAlike 4.0 International (`CC-BY-SA-4.0`, compatible with `GPL-3.0`) — https://creativecommons.org/licenses/by-sa/4.0/
+- **Full Attribution Notice**: See `LICENSES/CC-CEDICT.txt` verbatim.
+- **Modifications**: Extracted toneless-distinct Taiwan Mandarin (`Taiwan pr.`) phrase-to-syllable mappings into `data/taiwan-variant-readings.tsv` and compiled as secondary candidate readings into `rime-frost.lokeypack`; no raw dictionary definitions are redistributed.
