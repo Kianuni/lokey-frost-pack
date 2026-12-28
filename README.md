@@ -1,7 +1,7 @@
 <div align="center">
   <br>
   <h1>lokey-frost-pack</h1>
-  <p><strong>面向 <a href="https://lokeyink.com/">Lokey</a>（1:1 原生手感 · 支持全拼/九宫格/双拼与一笔滑行的物理零联网 iOS 输入法）的 55.6 万词白霜外部词库包与离线编译器</strong></p>
+  <p><strong>面向 <a href="https://lokeyink.com/">Lokey</a>（对齐原生手感，支持全拼滑行、纯英文离线补全、九宫格与双拼的不联网 iOS 输入法）的 55.6 万词白霜外部词库包与离线编译器</strong></p>
   <p>静态单文件免加载热挂载（<code>83.81 MB</code>） · 支持本地 SHA-256 核验、浏览器可视化合包与 <code>--extra-dict</code> 离线定制</p>
   <p>
     <a href="https://lokeyink.com/"><strong>🌐 Lokey 产品官网</strong></a> ·
@@ -28,7 +28,7 @@
 
 ## 中文说明
 
-`lokey-frost-pack` 是面向 **[Lokey](https://lokeyink.com/)**（1:1 原生手感、支持 26 键全拼与一笔滑行 / 九宫格 9 键 / 小鹤、自然码、微软与搜狗双拼、物理级零联网的 iOS 中文输入法）提供的**纯离线外部词库包、可视化合包工坊与离线编译器仓库**。Lokey 源码与二进制均不含任何网络框架或数据采集。
+`lokey-frost-pack` 是面向 **[Lokey](https://lokeyink.com/)**（对齐原生手感，支持 26 键全拼与一笔滑行、纯英文离线补全纠错、九宫格 9 键及小鹤/自然码/微软/搜狗双拼的不联网 iOS 中文输入法）提供的**纯离线外部词库包、可视化合包工坊与离线编译器仓库**。Lokey 源码与二进制均不含任何网络框架或数据采集。
 
 ### 1. 项目定位与功能概览
 
@@ -98,7 +98,7 @@ python3 scripts/build_lokeypack.py \
 
 > 🌐 **Host Keyboard Showcase**: **[Lokey · Native iOS Feel, Physically Zero-Network](https://lokeyink.com/)** · 🍎 **App Store**: **[Download on the App Store](https://apps.apple.com/app/lokey/id6837653938)** · 🧩 **Pack Studio**: **[Browser Lexicon Merger](https://studio.lokeyink.com/)** · ⚡ **iOS Shortcut**: **[One-Tap Update](https://www.icloud.com/shortcuts/c68654181363442c8388d4c869d6da57)** · 🚀 **Fast Mirror**: **[`packs.lokeyink.com`](https://packs.lokeyink.com/latest/rime-frost.lokeypack)** · Security Audit Repo: **[`Kianuni/Lokey-Audit`](https://github.com/Kianuni/Lokey-Audit)** · Latest Release: **[`rime-frost.lokeypack`](https://github.com/Kianuni/lokey-frost-pack/releases/latest)**
 
-`lokey-frost-pack` is the standalone, offline `.lokeypack` external lexicon pack, browser-based merger, and open-source compiler repository for **[Lokey](https://lokeyink.com/)**—an air-gapped, physically zero-network iOS Chinese keyboard (26-key Full Pinyin with single-stroke swipe, 9-key T9, and Xiaohe/Ziranma/Microsoft/Sogou Shuangpin) with zero networking frameworks or telemetry in source or binary.
+`lokey-frost-pack` is the standalone, offline `.lokeypack` external lexicon pack, browser-based merger, and open-source compiler repository for **[Lokey](https://lokeyink.com/)**, an air-gapped, zero-network iOS Chinese keyboard (26-key Full Pinyin with single-stroke swipe, pure English offline completion & autocorrect, 9-key T9, and Xiaohe/Ziranma/Microsoft/Sogou Shuangpin) with zero networking frameworks or telemetry in source or binary.
 
 ### 1. Overview & Upstream Credit
 
